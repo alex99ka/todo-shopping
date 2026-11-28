@@ -1,7 +1,7 @@
 name: todo_shopping
 description: "משימות וקניות: shared shopping and task lists for the household."
 publish_to: 'none'
-version: 4.5.0
+version: 4.6.0
 
 environment:
   sdk: ^3.13.3
@@ -42,6 +42,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # The recipe book's avatars (its tool/make_avatars.py draws them; copy them here).
+  assets:
+    - assets/avatars/
   fonts:
     # Hebrew sans, bundled (works offline, no runtime font fetch). OFL:
     # assets/fonts/Rubik-OFL.txt.

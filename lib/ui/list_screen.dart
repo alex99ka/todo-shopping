@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/tour.dart';
 import '../lists/logic.dart';
 import '../lists/repo.dart';
+import 'avatar.dart';
 import 'common.dart';
 import 'home_screen.dart';
 import 'item_sheet.dart';
@@ -796,11 +797,7 @@ class _ListScreenState extends State<ListScreen> {
             ]),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (avatar != null)
-          CircleAvatar(
-            radius: 14,
-            foregroundImage: avatar.photo.isEmpty ? null : NetworkImage(avatar.photo),
-            child: Text(nameOf(avatar.uid, avatar.name).characters.firstOrNull ?? '?', style: const TextStyle(fontSize: 12)),
-          ),
+          PersonAvatar(avatar.uid, name: nameOf(avatar.uid, avatar.name)),
         if (l.shopping)
           IconButton(tooltip: 'עריכת ${i.name}', icon: const Icon(Icons.edit_outlined), onPressed: () => _edit(i)),
       ]),

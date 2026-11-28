@@ -18,7 +18,8 @@ import '../core/settings_store.dart';
 import '../core/tour.dart';
 import '../core/update.dart';
 import '../core/web_update.dart';
-import '../lists/repo.dart' show myName, setMyName;
+import '../lists/repo.dart' show myName, setMyAvatar, setMyName;
+import 'avatar.dart';
 import 'common.dart' show askText;
 import 'skeleton.dart';
 
@@ -99,6 +100,17 @@ class _SettingsPageState extends State<SettingsPage> {
       await setMyName(name == google ? '' : name);
     } catch (e) {
       showError(_messenger, e, 'השם לא נשמר');
+    }
+  }
+
+  Future<void> _myAvatar() async {
+    final me = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final pick = await pickAvatar(context, me);
+    if (pick == null || !mounted) return;
+    try {
+      await setMyAvatar(pick);
+    } catch (e) {
+      showError(_messenger, e, 'הדמות לא נשמרה');
     }
   }
 
@@ -305,6 +317,12 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
 
         _Section('חשבון'),
+        ListTile(
+          leading: PersonAvatar(user?.uid ?? '', radius: 16),
+          title: const Text('הדמות שלי'),
+          subtitle: const Text('כך מזהים אותך ברשימות, גם בספר המתכונים'),
+          onTap: _myAvatar,
+        ),
         ValueListenableBuilder(
           valueListenable: myName,
           builder: (context, mine, _) => ListTile(

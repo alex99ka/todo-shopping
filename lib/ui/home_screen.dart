@@ -16,6 +16,7 @@ import '../core/web_update.dart';
 import '../lists/links.dart';
 import '../lists/repo.dart';
 import '../lists/widget.dart';
+import 'avatar.dart';
 import 'common.dart';
 import 'households_screen.dart';
 import 'import_screen.dart';
@@ -76,6 +77,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }).ignore();
     _openPending();
     _takeShare();
+    await askAvatarOnce(context);
+    if (!mounted) return;
     // The whole tour on a new device; after an update, what it brought.
     final steps = await tourForThisLaunch(AppInfo.version);
     if (steps != null && steps.isNotEmpty) {

@@ -673,6 +673,10 @@ final myName = ValueNotifier('');
 final shownNames = ValueNotifier<Map<String, String>>({});
 final aliases = ValueNotifier<Map<String, String>>({});
 
+/// The avatar each person picked in either app (me included); a missing one
+/// is their default (ui/avatar.dart).
+final avatars = ValueNotifier<Map<String, int>>({});
+
 String get _namesKey => 'names-$uid';
 
 /// [fallback] (a Google name from Firestore) unless the recipe book knows better.
@@ -691,7 +695,7 @@ Future<void> loadNames() async {
   try {
     final me = await server('GET', '/me', null, recipeApi) as Map<String, dynamic>;
     final people = await server('GET', '/friends?mates=1', null, recipeApi) as List;
-    final j = {'me': me['displayName'] ?? '', 'people': people};
+    final j = {'me': me['displayName'] ?? '', 'avatar': me['avatar'], 'people': people};
     _setNames(j);
     (await SharedPreferences.getInstance()).setString(_namesKey, jsonEncode(j)).ignore();
   } catch (_) {}
@@ -701,6 +705,11 @@ void _setNames(Map<String, dynamic> j) {
   myName.value = '${j['me'] ?? ''}';
   final people = [for (final p in (j['people'] as List? ?? const [])) (p as Map).cast<String, dynamic>()];
   shownNames.value = {for (final p in people) '${p['uid']}': '${p['name'] ?? ''}'};
+  avatars.value = {
+    for (final p in people)
+      if (p['avatar'] is int) '${p['uid']}': p['avatar'] as int,
+    if (j['avatar'] is int) uid: j['avatar'] as int,
+  };
   _chosen = {for (final p in people) '${p['uid']}': '${p['chosen'] ?? p['name'] ?? ''}'};
   aliases.value = {
     for (final p in people)
@@ -719,6 +728,12 @@ String chosenName(String friendUid, String fallback) {
 /// A name for a friend only you see, in both apps; '' takes it away.
 Future<void> setAlias(String friendUid, String alias) async {
   await server('PUT', '/friends/$friendUid/alias', {'alias': alias}, recipeApi);
+  await loadNames();
+}
+
+/// The avatar everyone sees, in both apps; -1 goes back to the default.
+Future<void> setMyAvatar(int avatar) async {
+  await server('PATCH', '/me', {'avatar': avatar}, recipeApi);
   await loadNames();
 }
 

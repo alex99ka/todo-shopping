@@ -10,6 +10,11 @@ itself in the background (Android and Windows); the web reloads.
 
 ## [Unreleased]
 
+## [4.6.0] - 2026-11-29
+
+### Added
+- דמויות: לכל אחד דמות קטנה, כמו בספר המתכונים. אפשר להחליף בהגדרות.
+
 ## [4.5.0] - 2026-10-30
 
 ### Added
