@@ -33,6 +33,9 @@ Scripts in `docs/setup/`. In a PowerShell window paste the line without the `!`;
 
 ## Closed
 
+- 2026-11-29: 4.6.1 released and promoted (web too): avatars, the recipe book's 19, stored on
+  the recipe server (PATCH /me). 4.6.0 is a tag only: its Windows build failed on MSVC C4238 in
+  firebase_auth, now ignored in windows/CMakeLists.txt.
 - 2026-10-30: 4.5.0 released and promoted (web too): shopping items name the recipe they came
   from; a line already on the list joins the new one and names the newer recipe. Rules
   (`recipe` on items) deployed first.
