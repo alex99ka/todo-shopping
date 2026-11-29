@@ -1,6 +1,6 @@
 # Recipe book to shopping list: spec for the recipe project
 
-**For:** a Claude Code session working in the recipe-book repo at `C:\Users\User\Downloads\cld` (the FastAPI server is in `server/`). That session owns the recipe repo. The todo app ("Todo and Shopping", this repo) already has its side.
+**For:** a Claude Code session working in the recipe-book repo at `C:\claude projects\recipe and shopping\recipe-book\recipe-server` (the FastAPI server is in `server/`). That session owns the recipe repo. The todo app ("Todo and Shopping", this repo) already has its side.
 
 **Written:** 2026-10-04, against recipe-repo `master` at `e0d6cfe` plus the uncommitted battery work in its working tree.
 

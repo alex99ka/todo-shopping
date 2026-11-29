@@ -1,6 +1,6 @@
 # Prompt for the recipe-book session
 
-Paste this into a Claude Code session opened in `C:\Users\User\Downloads\cld`.
+Paste this into a Claude Code session opened in `C:\claude projects\recipe and shopping\recipe-book\recipe-server`.
 
 ```text
 Build two features in this recipe-book repo (FastAPI server in server/):
