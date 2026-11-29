@@ -21,6 +21,10 @@ Scripts in `docs/setup/`. In a PowerShell window paste the line without the `!`;
    switch. To grow the aisle words from your real lists (read-only):
    `! powershell -File docs/setup/aisle-misses.ps1` and show Claude `%TEMP%\aisle-misses.txt`.
 
+5. 4.7.0 is built, not released: Settings arranged like the recipe book's (search, a page per
+   group), and items from a recipe link to it (T-4). Two OKs from you, in this order: deploy the
+   rules (they now allow `recipeUrl`), then the release. Have a look at Settings on the beta.
+
 ## אצל Claude
 
 - [x] Phase 0: nightly encrypted Drive backup (03:45, restore checked), notifier selftests in CI
