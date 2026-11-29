@@ -21,9 +21,6 @@ Scripts in `docs/setup/`. In a PowerShell window paste the line without the `!`;
    switch. To grow the aisle words from your real lists (read-only):
    `! powershell -File docs/setup/aisle-misses.ps1` and show Claude `%TEMP%\aisle-misses.txt`.
 
-5. 4.7.0 is built, not released: Settings arranged like the recipe book's (search, a page per
-   group), and items from a recipe link to it (T-4). Two OKs from you, in this order: deploy the
-   rules (they now allow `recipeUrl`), then the release. Have a look at Settings on the beta.
 
 ## אצל Claude
 
@@ -37,6 +34,8 @@ Scripts in `docs/setup/`. In a PowerShell window paste the line without the `!`;
 
 ## Closed
 
+- 2026-11-29: 4.7.0 released and promoted (web too): Settings like the recipe book's, items link
+  to their recipe (`recipeUrl`, rules deployed first).
 - 2026-11-29: 4.6.1 released and promoted (web too): avatars, the recipe book's 19, stored on
   the recipe server (PATCH /me). 4.6.0 is a tag only: its Windows build failed on MSVC C4238 in
   firebase_auth, now ignored in windows/CMakeLists.txt.
