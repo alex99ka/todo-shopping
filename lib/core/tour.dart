@@ -169,12 +169,6 @@ final fullTour = <TourStep>[
     target: 'settings.update',
   ),
   const TourStep(
-    'טביעת אצבע',
-    'כניסה בטביעת אצבע במקום Google בכל פעם.',
-    target: 'settings.fingerprint',
-    optional: true,
-  ),
-  const TourStep(
     'משהו לא עובד?',
     '"דיווח על בעיה" שולח את הפרטים ישר לבונה האפליקציה. "מצב המערכת" מראה '
         'מה תקין ומה לא.',

@@ -10,7 +10,6 @@ import '../core/diagnostics.dart';
 import '../core/errors.dart';
 import '../core/export.dart';
 import '../core/home_widgets.dart';
-import '../core/lock.dart';
 import '../core/notifications.dart';
 import '../core/remote_config.dart';
 import '../core/report.dart';
@@ -35,46 +34,16 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool? _fingerprint;
   final _search = TextEditingController();
-
-  /// Bumped when this page's own state changes, so an open group page redraws.
-  final _revision = ValueNotifier(0);
 
   @override
   void dispose() {
     _search.dispose();
-    _revision.dispose();
     super.dispose();
-  }
-
-  void _changed(VoidCallback f) {
-    setState(f);
-    _revision.value++;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    fingerprintSetting().then((v) {
-      if (mounted) _changed(() => _fingerprint = v);
-    });
   }
 
   ScaffoldMessengerState get _messenger => ScaffoldMessenger.of(context);
   void _say(String text) => _messenger.showSnackBar(SnackBar(content: Text(text)));
-
-  Future<void> _toggleFingerprint(bool on) async {
-    if (!on) {
-      await disableFingerprint();
-      _changed(() => _fingerprint = false);
-      return;
-    }
-    final r = await enableFingerprint();
-    if (!mounted) return;
-    _changed(() => _fingerprint = r == FingerprintResult.enabled);
-    if (r == FingerprintResult.unsupported) _say(errorText(Errors.noBiometrics));
-  }
 
   Future<void> _report() async {
     final c = TextEditingController();
@@ -291,20 +260,8 @@ class _SettingsPageState extends State<SettingsPage> {
       _Group(
         'אבטחה ופרטיות',
         Icons.shield_outlined,
-        ['כניסה בטביעת אצבע', 'כניסה קודמת לחשבון', 'מה מגן על הנתונים'],
-        tour: ['settings.fingerprint'],
+        ['כניסה קודמת לחשבון', 'מה מגן על הנתונים'],
         [
-          if (_fingerprint != null)
-            TourTarget(
-              'settings.fingerprint',
-              child: SwitchListTile(
-                secondary: const Icon(Icons.fingerprint),
-                title: const Text('כניסה בטביעת אצבע'),
-                subtitle: const Text('נפתח בטביעת אצבע, ואחרי 5 דקות בחוץ'),
-                value: _fingerprint!,
-                onChanged: _toggleFingerprint,
-              ),
-            ),
           if (user != null)
             StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: FirebaseFirestore.instance.doc('users/${user.uid}').snapshots(),
@@ -546,13 +503,7 @@ class _SettingsPageState extends State<SettingsPage> {
         MaterialPageRoute<void>(
           builder: (_) => Scaffold(
             appBar: AppBar(title: Text(g.title)),
-            // Rebuilt from this page's state, so a switch flipped there shows at once.
-            body: ValueListenableBuilder(
-              valueListenable: _revision,
-              builder: (context, _, _) => ListView(
-                children: [..._groups().firstWhere((x) => x.title == g.title).children, const SizedBox(height: 32)],
-              ),
-            ),
+            body: ListView(children: [...g.children, const SizedBox(height: 32)]),
           ),
         ),
       ),

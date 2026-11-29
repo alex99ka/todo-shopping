@@ -70,8 +70,7 @@ abstract final class Errors {
   static const serverBug =
       AppError('S2', 'תקלה בשרת', 'מנסים שוב. אם זה חוזר, שולחים את הקוד');
 
-  static const noBiometrics = AppError('P1', 'אין טביעת אצבע מוגדרת בטלפון',
-      'מגדירים טביעת אצבע בהגדרות הטלפון וחוזרים');
+  // P1 was "no fingerprint set up" (the lock, removed in 4.8.0): not reused.
   static const notificationsBlocked = AppError('P2', 'ההתראות חסומות',
       'מאשרים התראות לאפליקציה בהגדרות המכשיר');
   static const notificationsNeedHomeScreen = AppError('P3',
@@ -83,7 +82,7 @@ abstract final class Errors {
     noConnection, tooSlow, notAllowed, signedOut, accountDisabled,
     tooManyTries, googleCancelled, googleNotSetUp, googleFailed, noPermission,
     dataUnavailable, quotaExceeded, updateCheckFailed, updateCorrupt,
-    updateNotAllowed, updateTooOld, serverDown, serverBug, noBiometrics,
+    updateNotAllowed, updateTooOld, serverDown, serverBug,
     notificationsBlocked, notificationsNeedHomeScreen,
   ];
 }

@@ -7,7 +7,6 @@ import '../config.dart';
 import '../core/app_info.dart';
 import '../core/errors.dart';
 import '../core/home_widgets.dart';
-import '../core/lock.dart';
 import '../core/notifications.dart';
 import '../core/share_in.dart';
 import '../core/tour.dart';
@@ -89,34 +88,6 @@ class _HomeScreenState extends State<HomeScreen> {
         content: Text('מה חדש בגרסה ${AppInfo.version}: ${AppConfig.releaseNotes}'),
       ));
     }
-    if (steps == null && await shouldOfferFingerprint() && mounted) {
-      _offerFingerprint(messenger);
-    }
-  }
-
-  Future<void> _offerFingerprint(ScaffoldMessengerState messenger) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        icon: const Icon(Icons.fingerprint),
-        title: const Text('להיכנס בטביעת אצבע?'),
-        content: const Text('בפעם הבאה שתפתחו את האפליקציה, טביעת אצבע במקום '
-            'Google. אפשר לשנות בהגדרות.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('לא עכשיו')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('כן')),
-        ],
-      ),
-    );
-    if (yes != true) return;
-    final r = await enableFingerprint();
-    messenger.showSnackBar(SnackBar(
-      content: Text(switch (r) {
-        FingerprintResult.enabled => 'טביעת האצבע פעילה',
-        FingerprintResult.cancelled => 'לא הופעל. אפשר להפעיל בהגדרות',
-        FingerprintResult.unsupported => errorText(Errors.noBiometrics),
-      }),
-    ));
   }
 
   void _openPending() {

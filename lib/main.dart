@@ -11,7 +11,6 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'config.dart';
 import 'core/app_info.dart';
 import 'core/errors.dart';
-import 'core/lock.dart';
 import 'core/remote_config.dart';
 import 'core/home_widgets.dart';
 import 'core/settings_store.dart';
@@ -129,17 +128,8 @@ class _AppState extends State<App> {
         supportedLocales: const [Locale('he')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: widget.home,
-        // The walkthrough over every screen, the fingerprint lock over that.
-        builder: (context, screens) => AppLock(
-          signedIn: () {
-            try {
-              return FirebaseAuth.instance.currentUser != null;
-            } catch (_) {
-              return false; // Firebase never started
-            }
-          },
-          child: TourLayer(child: screens!),
-        ),
+        // The walkthrough over every screen. No lock: signed in once, it stays open.
+        builder: (context, screens) => TourLayer(child: screens!),
       ),
     );
   }

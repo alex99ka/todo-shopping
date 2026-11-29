@@ -11,9 +11,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-// FlutterFragmentActivity, not FlutterActivity: local_auth shows the system
-// biometric prompt as a fragment, and on a plain activity every fingerprint
-// attempt fails with "The current Activity must be a FragmentActivity".
+// FlutterFragmentActivity (from the fingerprint lock, removed in 4.8.0): kept,
+// since the AppCompat themes in res/values*/styles.xml expect it.
 class MainActivity : FlutterFragmentActivity() {
 
     companion object {
@@ -131,29 +130,8 @@ class MainActivity : FlutterFragmentActivity() {
         }
         readShare(intent) // the share that started the app
 
-        // Turning the fingerprint lock on when nothing is enrolled: the phone's
-        // own enrollment screen (lib/core/lock.dart waits for the return).
         MethodChannel(messenger, "app/system").setMethodCallHandler { call, result ->
             when (call.method) {
-                "enrollBiometrics" -> {
-                    val intent = when {
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                            Intent(Settings.ACTION_BIOMETRIC_ENROLL).putExtra(
-                                Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
-                                android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
-                            )
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
-                            @Suppress("DEPRECATION") Intent(Settings.ACTION_FINGERPRINT_ENROLL)
-                        else -> Intent(Settings.ACTION_SECURITY_SETTINGS)
-                    }
-                    try {
-                        startActivity(intent)
-                    } catch (e: Exception) {
-                        // Some phones lack the direct screen: security settings instead.
-                        startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-                    }
-                    result.success(null)
-                }
                 // A sister app (the recipe book) by its package; false when not installed.
                 "openApp" -> {
                     val launch = call.argument<String>("package")?.let {
