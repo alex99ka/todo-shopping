@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/tour.dart';
 import '../lists/logic.dart';
@@ -250,7 +251,11 @@ class _ListScreenState extends State<ListScreen> {
         .catchError((Object e) => fail(e, 'האיחוד נכשל'));
     undoable('"${drop.name}" אוחד עם "$name"', () {
       Future.wait([
-        updateItem(id, keep.id, {'name': keep.name, 'description': keep.description, 'recipe': keep.recipe}),
+        updateItem(id, keep.id, {
+          'name': keep.name,
+          'description': keep.description,
+          ...recipeFields(keep.recipe, keep.recipeUrl),
+        }),
         restoreItems(id, [drop]),
       ]).catchError((Object e) {
         fail(e, 'השחזור נכשל');
@@ -786,8 +791,20 @@ class _ListScreenState extends State<ListScreen> {
           ? null
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (i.description.isNotEmpty) Text(i.description),
-              if (i.recipe.isNotEmpty)
+              if (i.recipe.isNotEmpty && i.recipeUrl.isEmpty)
                 Text('מתוך: ${i.recipe}', style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic)),
+              if (i.recipeUrl.isNotEmpty)
+                Semantics(
+                  link: true,
+                  child: InkWell(
+                    onTap: () => launchUrl(Uri.parse(i.recipeUrl), mode: LaunchMode.externalApplication),
+                    child: Text('מתוך: ${i.recipe}',
+                        style: t.textTheme.bodySmall?.copyWith(
+                            fontStyle: FontStyle.italic,
+                            color: t.colorScheme.primary,
+                            decoration: TextDecoration.underline)),
+                  ),
+                ),
               if (who.isNotEmpty) Text(who, style: t.textTheme.bodySmall),
               if (chips.isNotEmpty)
                 Padding(

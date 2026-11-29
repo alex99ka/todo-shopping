@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// A link into the app: `/details/<listId>`, `/join/<inviteId>`,
-/// `/import#{"recipe":…,"items":[…]}` (the recipe book's contract),
+/// `/import#{"recipe":…,"recipeUrl":…,"items":[…]}` (the recipe book's contract),
 /// `/households`, `/settings`. They arrive as an Android App Link (cold start
 /// or while running), the web page's own address, or a tapped push.
 sealed class AppLink {
@@ -61,6 +61,11 @@ class OpenHouseholds extends AppLink {
 class OpenSettings extends AppLink {
   const OpenSettings();
 }
+
+/// A recipe's page in the recipe book, by its Mealie id (stable across
+/// renames); an App Link to the recipe book where it's installed. The only
+/// `recipeUrl` an import link may carry: anyone can craft one.
+final recipeLink = RegExp(r'^https://alex-recipe-book\.web\.app/recipe/[A-Za-z0-9-]{1,64}$');
 
 /// The link waiting for the home screen (sign-in may come first).
 final pendingLink = ValueNotifier<AppLink?>(null);

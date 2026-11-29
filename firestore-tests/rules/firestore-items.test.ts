@@ -139,6 +139,7 @@ test('an item with every optional field is accepted', async () => {
         remindAt: 5000,
         reminded: false,
         recipe: 'מרק עדשים',
+        recipeUrl: 'https://alex-recipe-book.web.app/recipe/0f3c2a9e-1b2c-4d5e-8f90-123456789abc',
       }),
     );
     await assertSucceeds(
@@ -158,6 +159,10 @@ const BAD_ITEMS: Record<string, Record<string, unknown>> = {
   'a 51 character category': { category: 'x'.repeat(51) },
   'a numeric recipe': { recipe: 3 },
   'a 201 character recipe': { recipe: 'x'.repeat(201) },
+  'a numeric recipeUrl': { recipeUrl: 3 },
+  'an empty recipeUrl': { recipeUrl: '' },
+  'a recipeUrl to another site': { recipeUrl: 'https://evil.example/recipe/x' },
+  'a recipeUrl outside /recipe/': { recipeUrl: 'https://alex-recipe-book.web.app/recipe/x/../../admin' },
   'a numeric photoPath': { photoPath: 3 },
   'a 301 character photoPath': { photoPath: 'x'.repeat(301) },
   'a string remindAt': { remindAt: 'soon' },

@@ -303,7 +303,7 @@ service cloud.firestore {
           return d.keys().hasOnly(['name', 'state', 'description', 'date', 'listCreatedAt',
                                    'photoPath', 'category', 'remindAt', 'reminded', 'by',
                                    'dueAt', 'priority', 'repeat', 'doneBy', 'assignee', 'doneAt',
-                                   'recipe'])
+                                   'recipe', 'recipeUrl'])
             && d.name is string && d.name.size() <= 500
             && d.description is string && d.description.size() <= 5000
             && d.state is bool
@@ -312,6 +312,9 @@ service cloud.firestore {
             && d.get('photoPath', '') is string && d.get('photoPath', '').size() <= 300
             // the recipe book's recipe it was added for (the import screen)
             && d.get('recipe', '') is string && d.get('recipe', '').size() <= 200
+            // its page in the recipe book (by Mealie id); nothing else may be linked
+            && (!('recipeUrl' in d) || (d.recipeUrl is string
+                && d.recipeUrl.matches('https://alex-recipe-book[.]web[.]app/recipe/[A-Za-z0-9-]{1,64}')))
             && (d.get('remindAt', null) == null || d.remindAt is number)
             && d.get('reminded', false) is bool
             && (d.get('dueAt', null) == null || d.dueAt is number)

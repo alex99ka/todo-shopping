@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../lists/links.dart';
 import '../lists/logic.dart';
 import '../lists/repo.dart';
 import 'common.dart';
@@ -22,7 +23,8 @@ class _Row {
 }
 
 /// The recipe book's "add to shopping list" lands here with
-/// `/import#{"recipe": ..., "items": [{name, quantity, category}]}`. Nothing is
+/// `/import#{"recipe": ..., "recipeUrl": ..., "items": [{name, quantity, category}]}`
+/// (recipeUrl optional, from 4.7.0). Nothing is
 /// written until confirmed: anyone can craft such a link.
 class ImportScreen extends StatefulWidget {
   const ImportScreen({super.key, required this.json});
@@ -34,6 +36,7 @@ class ImportScreen extends StatefulWidget {
 
 class _ImportScreenState extends State<ImportScreen> {
   String _recipe = '';
+  String _recipeUrl = '';
   final _rows = <_Row>[];
   String? _error;
   String? _picked;
@@ -45,6 +48,8 @@ class _ImportScreenState extends State<ImportScreen> {
     try {
       final data = jsonDecode(widget.json) as Map<String, dynamic>;
       _recipe = _clip(data['recipe']);
+      final url = _clip(data['recipeUrl']);
+      if (_recipe.isNotEmpty && recipeLink.hasMatch(url)) _recipeUrl = url;
       for (final i in (data['items'] as List? ?? const []).take(100)) {
         if (i is! Map) continue;
         final name = _clip(i['name']);
@@ -146,7 +151,7 @@ class _ImportScreenState extends State<ImportScreen> {
           final joined = joinAmounts([twin.description, description]);
           updateItem(id, twin.id, {
             'description': joined.length > 5000 ? joined.substring(0, 5000) : joined,
-            if (_recipe.isNotEmpty) 'recipe': _recipe,
+            if (_recipe.isNotEmpty) ...recipeFields(_recipe, _recipeUrl),
           }).catchError((_) {});
           continue;
         }
@@ -155,6 +160,7 @@ class _ImportScreenState extends State<ImportScreen> {
           'description': description,
           'category': r.category,
           if (_recipe.isNotEmpty) 'recipe': _recipe,
+          if (_recipeUrl.isNotEmpty) 'recipeUrl': _recipeUrl,
         }).catchError((_) {});
         recordHistory(list, name, r.category).catchError((_) {});
       }

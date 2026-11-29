@@ -67,6 +67,9 @@ class Item {
   /// The recipe book's recipe it was added for; the newest one once joined.
   String get recipe => '${d['recipe'] ?? ''}';
 
+  /// That recipe's page (`recipeLink`), from 4.7.0 on; '' on older items.
+  String get recipeUrl => '${d['recipeUrl'] ?? ''}';
+
   static int? _ms(Object? v) {
     final n = (v as num?)?.toInt();
     return n == null || n == 0 ? null : n;
@@ -382,11 +385,15 @@ String listLabel(TodoList l) {
 
 // ---- items ----
 
-/// Of lines joined into one, the recipe of the latest added that has one.
-String newestRecipe(Iterable<Item> items) =>
-    (items.toList()..sort((a, b) => b.date.compareTo(a.date)))
-        .map((i) => i.recipe)
-        .firstWhere((r) => r.isNotEmpty, orElse: () => '');
+/// Of lines joined into one, the latest added that names a recipe.
+Item? newestRecipe(Iterable<Item> items) =>
+    (items.toList()..sort((a, b) => b.date.compareTo(a.date))).where((i) => i.recipe.isNotEmpty).firstOrNull;
+
+/// An item's recipe and its link, written together so a link never names
+/// another recipe. No link: the field is removed (and never written before
+/// the rules know it).
+Map<String, Object> recipeFields(String recipe, String url) =>
+    {'recipe': recipe, 'recipeUrl': url.isEmpty ? FieldValue.delete() : url};
 
 DocumentReference<Map<String, dynamic>> _item(String listId, String id) =>
     _db.doc('lists/$listId/items/$id');
@@ -447,7 +454,7 @@ Future<void> joinItems(String listId,
       'description': g.description.length > 5000 ? g.description.substring(0, 5000) : g.description,
       if (g.name != null && g.name!.isNotEmpty)
         'name': g.name!.length > 500 ? g.name!.substring(0, 500) : g.name,
-      if (recipe.isNotEmpty) 'recipe': recipe,
+      if (recipe != null) ...recipeFields(recipe.recipe, recipe.recipeUrl),
     });
     for (final i in g.drop) {
       b.delete(_item(listId, i.id));
