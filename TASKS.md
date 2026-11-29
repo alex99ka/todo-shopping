@@ -34,6 +34,8 @@ Scripts in `docs/setup/`. In a PowerShell window paste the line without the `!`;
 
 ## Closed
 
+- 2026-11-29: 4.8.0 released and promoted (web too): no fingerprint lock, signed in once is
+  enough (`local_auth` and USE_BIOMETRIC gone).
 - 2026-11-29: 4.7.0 released and promoted (web too): Settings like the recipe book's, items link
   to their recipe (`recipeUrl`, rules deployed first).
 - 2026-11-29: 4.6.1 released and promoted (web too): avatars, the recipe book's 19, stored on

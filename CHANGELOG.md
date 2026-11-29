@@ -10,6 +10,11 @@ itself in the background (Android and Windows); the web reloads.
 
 ## [Unreleased]
 
+## [4.8.0] - 2026-11-29
+
+### Removed
+- אין יותר נעילה בטביעת אצבע: נכנסים פעם אחת, ומאז האפליקציה פשוט נפתחת.
+
 ## [4.7.0] - 2026-11-29
 
 ### Added
