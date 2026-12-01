@@ -41,6 +41,13 @@ def pairs_from_env(value=None):
     return out
 
 
+def pairs_for(state, entity):
+    """The saved pairs, only if they were made with this entity: another entity's uids
+    would all look deleted in HA, and the sync would delete every app item (and its twins)."""
+    state = state or {}
+    return state.get('pairs', {}) if state.get('entity') == entity else {}
+
+
 def norm(name):
     return ' '.join((name or '').split()).lower()
 
@@ -231,7 +238,7 @@ def sync_list(db, list_id, entity, now_ms, st):
     state_ref = db.document(f'notifier/ha-{list_id}')
     saved = st.setdefault('ha_pairs', {})
     if list_id not in saved:
-        saved[list_id] = (state_ref.get().to_dict() or {}).get('pairs', {})
+        saved[list_id] = pairs_for(state_ref.get().to_dict(), entity)
     before = json.dumps(saved[list_id], sort_keys=True)
 
     ops, pairs = plan(app, ha, saved[list_id])
@@ -327,6 +334,13 @@ def selftest():
     assert plan({}, {'h1': ('חלב', False)}, {'a1': p('h1', 'חלב')}) == ([('ha_remove', 'h1')], {})
     assert plan({'a1': ('חלב', False)}, {}, {'a1': p('h1', 'חלב')}) == ([('app_delete', 'a1')], {})
     assert plan({}, {}, {'a1': p('h1', 'חלב')}) == ([], {})
+
+    # HA_SYNC moved to another entity: the old pairs are dropped, never read as deletes.
+    state = {'entity': 'todo.shopping_list', 'pairs': {'a1': p('h1', 'חלב')}}
+    assert pairs_for(state, 'todo.shopping_list') == state['pairs']
+    assert pairs_for(state, 'todo.new_list') == {} and pairs_for(None, 'todo.x') == {}
+    assert plan({'a1': ('חלב', False)}, {}, pairs_for(state, 'todo.new_list')) == (
+        [('ha_add', 'a1', 'חלב', False)], {})
 
     # The same thing on another shopping list: open with open, ticked by the same tap.
     assert thing_key('בצלים') == thing_key(' בצל ') and thing_key('עגבנייה') == thing_key('עגבניות')

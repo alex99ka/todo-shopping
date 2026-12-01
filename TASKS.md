@@ -31,6 +31,13 @@ Scripts in `docs/setup/`. In a PowerShell window paste the line without the `!`;
   notifier writes `mates`, the "add people" sheet, friends on the Households screen; the recipe
   server's part is in `docs/recipe-friends-handoff.md`
 - [x] Promoted 4.0.2: `flutter` merged into `master` (the Ionic app is gone from it), live site = Flutter
+- [ ] Old Ionic/Capacitor files still lie untracked in this folder (found by the 2026-12-01 audit):
+  `.angular/`, `node_modules/`, `www/`, `android/build/`, `android/capacitor-cordova-android-plugins/`,
+  `android/*.gradle`, `android/app/{build/,build.gradle,capacitor.build.gradle,proguard-rules.pro,.gitignore}`,
+  `android/app/src/{androidTest,test}/`, `android/app/src/main/{assets,java}/`, the `drawable-land-*`/`drawable-port-*`
+  splash folders and the Capacitor `res/xml/config.xml`, `file_paths.xml`. Check that the Flutter build doesn't use
+  any of them (`git status` lists them all as untracked), then delete them (the 3.x code is in git history and
+  `legacy\`); ask Alex first.
 
 ## Closed
 

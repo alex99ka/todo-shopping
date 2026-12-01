@@ -40,6 +40,7 @@ TZ = ZoneInfo(os.environ.get('TIME_ZONE', 'Asia/Jerusalem'))
 # Items are re-scanned this far behind the cursor: `date` is the client's clock
 # and a write made offline (no signal in the shop) arrives late with an old date.
 LOOKBACK_MS = 10 * 60 * 1000
+REPORTS_PER_HOUR = 10
 # FCM's answers that mean the token will never work again.
 DEAD_TOKEN = (messaging.UnregisteredError, messaging.SenderIdMismatchError, exceptions.InvalidArgumentError)
 
@@ -102,6 +103,13 @@ def report_text(r):
     if r.get('errors'):
         lines += ['', 'שגיאות:'] + [str(x) for x in r['errors']]
     return '\n'.join(lines)[:4000]
+
+
+def over_report_limit(sent, uid, now):
+    """Any Google account can write reports: forward at most REPORTS_PER_HOUR per
+    account (like the recipe server's /report). sent: {uid: [times forwarded]}."""
+    sent[uid] = [t for t in sent.get(uid, []) if t > now - 3600]
+    return len(sent[uid]) >= REPORTS_PER_HOUR
 
 
 def display_name(user, uid=None):
@@ -341,8 +349,14 @@ def reports(db, st):
     if time.time() < st.get('next_reports', 0):
         return
     st['next_reports'] = time.time() + 60
+    sent = st.setdefault('report_times', {})
     for s in db.collection('reports').limit(20).stream():
-        if telegram(report_text(s.to_dict() or {})):
+        r, now = s.to_dict() or {}, time.time()
+        if over_report_limit(sent, r.get('uid'), now):
+            log.warning('report from %s dropped: over %d an hour', r.get('uid'), REPORTS_PER_HOUR)
+            s.reference.delete()
+        elif telegram(report_text(r)):
+            sent[r.get('uid')].append(now)
             s.reference.delete()
 
 
@@ -408,6 +422,10 @@ def selftest():
     assert recipients(filed, {'memberUids': ['x'], 'createdAt': 'T1'}) == {'a', 'b'}
     assert recipients({'memberUids': ['a']}, {'memberUids': ['x'], 'createdAt': None}) == {'a'}
     assert recipients({}, None, exclude='x') == set()
+
+    sent = {'u': [100.0 + i for i in range(REPORTS_PER_HOUR)]}
+    assert over_report_limit(sent, 'u', 200.0) and not over_report_limit(sent, 'v', 200.0)
+    assert not over_report_limit(sent, 'u', 100.0 + 3600) and len(sent['u']) == REPORTS_PER_HOUR - 1
 
     assert same_epoch({'listCreatedAt': 'T0'}, {'createdAt': 'T0'})
     assert not same_epoch({'listCreatedAt': 'T0'}, {'createdAt': 'T1'})
