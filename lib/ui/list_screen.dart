@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/undo.dart';
 import '../core/tour.dart';
 import '../lists/logic.dart';
 import '../lists/repo.dart';
@@ -17,6 +18,7 @@ import 'item_sheet.dart';
 import 'people_sheet.dart';
 import 'skeleton.dart';
 import 'theme.dart';
+import 'undo_buttons.dart';
 
 /// One list. Shopping: what's left in aisle order, the basket folded away,
 /// the whole row ticks (the pencil edits). Tasks: by deadline, a tap edits.
@@ -119,10 +121,12 @@ class _ListScreenState extends State<ListScreen> {
     final entries = splitEntries(_add.text).map(parseEntry).where((e) => e.name.isNotEmpty).toList();
     if (l?.createdAt == null || entries.isEmpty) return;
     final aisles = <String>{};
-    for (final e in entries) {
-      final c = addQuick(l!, e.name, e.quantity, past: _history);
-      if (c != null) aisles.add(categoryLabels[c] ?? c);
-    }
+    AppUndo.instance.group('הוספה', () {
+      for (final e in entries) {
+        final c = addQuick(l!, e.name, e.quantity, past: _history);
+        if (c != null) aisles.add(categoryLabels[c] ?? c);
+      }
+    });
     _add.clear();
     if (widget.closeAfterAdd) {
       // Saved on the device at once; give it a moment to reach the server, then close.
@@ -167,8 +171,10 @@ class _ListScreenState extends State<ListScreen> {
     final l = _list!;
     final now = DateTime.now().millisecondsSinceEpoch;
     final changes = tickChanges(i.d, !i.done, uid, now);
-    updateItem(l.id, i.id, changes).catchError((Object e) => fail(e, 'משהו השתבש'));
-    _tickTwins([i], !i.done, now);
+    AppUndo.instance.group(i.done ? 'ביטול סימון' : 'סימון', () {
+      updateItem(l.id, i.id, changes).catchError((Object e) => fail(e, 'משהו השתבש'));
+      _tickTwins([i], !i.done, now);
+    });
     HapticFeedback.selectionClick();
     final due = changes['dueAt'];
     if (due is int) {
@@ -180,14 +186,12 @@ class _ListScreenState extends State<ListScreen> {
   void _remove(List<Item> items, String message) {
     if (items.isEmpty) return;
     final gone = {widget.listId: items, ...Lists.instance.twins(widget.listId, items)};
-    for (final e in gone.entries) {
-      deleteItems(e.key, e.value).catchError((Object e) => fail(e, 'המחיקה נכשלה'));
-    }
-    undoable(message, () {
+    AppUndo.instance.group('מחיקה', () {
       for (final e in gone.entries) {
-        restoreItems(e.key, e.value).catchError((Object e) => fail(e, 'השחזור נכשל'));
+        deleteItems(e.key, e.value).catchError((Object e) => fail(e, 'המחיקה נכשלה'));
       }
     });
+    undoable(message);
   }
 
   void _tickTwins(List<Item> items, bool done, int now) {
@@ -221,7 +225,7 @@ class _ListScreenState extends State<ListScreen> {
         (keep: j.items.first, name: null, description: j.to, drop: j.items.sublist(1)),
     ];
     joinItems(widget.listId, groups).catchError((Object e) => fail(e, 'האיחוד נכשל'));
-    toast(groups.length == 1 ? '"${groups.first.keep.name}" אוחד' : '${groups.length} פריטים אוחדו');
+    undoable(groups.length == 1 ? '"${groups.first.keep.name}" אוחד' : '${groups.length} פריטים אוחדו');
   }
 
   Future<void> _declineJoins() async {
@@ -249,19 +253,7 @@ class _ListScreenState extends State<ListScreen> {
     final id = widget.listId;
     joinItems(id, [(keep: keep, name: name, description: amount, drop: [drop])])
         .catchError((Object e) => fail(e, 'האיחוד נכשל'));
-    undoable('"${drop.name}" אוחד עם "$name"', () {
-      Future.wait([
-        updateItem(id, keep.id, {
-          'name': keep.name,
-          'description': keep.description,
-          ...recipeFields(keep.recipe, keep.recipeUrl),
-        }),
-        restoreItems(id, [drop]),
-      ]).catchError((Object e) {
-        fail(e, 'השחזור נכשל');
-        return <void>[];
-      });
-    });
+    undoable('"${drop.name}" אוחד עם "$name"');
   }
 
   /// A copy (name, amount, aisle) on other lists too; each its own line.
@@ -274,11 +266,13 @@ class _ListScreenState extends State<ListScreen> {
       builder: (_) => _PickLists(title: 'להוסיף את "${i.name}" גם ל…', lists: others),
     );
     if (picked == null || picked.isEmpty) return;
-    for (final l in picked) {
-      createItem(l, {'name': i.name, 'description': i.description, 'category': ?i.category})
-          .catchError((Object e) => fail(e, 'ההוספה נכשלה'));
-      recordHistory(l, i.name, i.category).catchError((_) {});
-    }
+    AppUndo.instance.group('הוספה', () {
+      for (final l in picked) {
+        createItem(l, {'name': i.name, 'description': i.description, 'category': ?i.category})
+            .catchError((Object e) => fail(e, 'ההוספה נכשלה'));
+        recordHistory(l, i.name, i.category).catchError((_) {});
+      }
+    });
     toast(picked.length == 1 ? 'נוסף גם ל"${picked.first.name}"' : 'נוסף לעוד ${picked.length} רשימות');
   }
 
@@ -322,8 +316,10 @@ class _ListScreenState extends State<ListScreen> {
     ]);
     if (a == 'check' || a == 'uncheck') {
       final now = DateTime.now().millisecondsSinceEpoch;
-      setDone(widget.listId, g.items, a == 'check', now).catchError((Object e) => fail(e, 'משהו השתבש'));
-      _tickTwins(g.items.where((i) => i.done != (a == 'check')).toList(), a == 'check', now);
+      AppUndo.instance.group(a == 'check' ? 'סימון' : 'ביטול סימון', () {
+        setDone(widget.listId, g.items, a == 'check', now).catchError((Object e) => fail(e, 'משהו השתבש'));
+        _tickTwins(g.items.where((i) => i.done != (a == 'check')).toList(), a == 'check', now);
+      });
     } else if (a == 'empty') {
       _remove(g.items, '"${g.title}" רוקנה');
     }
@@ -377,8 +373,10 @@ class _ListScreenState extends State<ListScreen> {
         case 'empty':
           _remove(all, 'הרשימה רוקנה');
         case 'leave':
-          await leave('lists', l.id);
-          if (mounted) Navigator.pop(context);
+          if (await confirm(context, 'לעזוב את הרשימה?', 'לא תראו יותר את "${l.name}".', 'עזיבה')) {
+            await leave('lists', l.id);
+            if (mounted) Navigator.pop(context);
+          }
         case 'delete':
           if (await confirm(context, 'למחוק את הרשימה?',
               '"${l.name}" וכל מה שבה יימחקו אצל כולם.', 'מחיקה')) {
@@ -428,7 +426,7 @@ class _ListScreenState extends State<ListScreen> {
     try {
       await mergeList(l, source);
       // Recipes that went to the merged list now come here.
-      if (Lists.instance.mainListId == source.id) setMainList(l.id).catchError((_) {});
+      if (Lists.instance.mainListId == source.id) setMainList(l.id, track: false).catchError((_) {});
       toast('הרשימות מוזגו');
     } catch (e) {
       fail(e, 'המיזוג נכשל');
@@ -525,6 +523,7 @@ class _ListScreenState extends State<ListScreen> {
           ],
         ]),
         actions: [
+          const UndoButtons(),
           TourTarget(
             'list.menu',
             child: IconButton(tooltip: 'אפשרויות הרשימה', icon: const Icon(Icons.more_vert), onPressed: _menu),

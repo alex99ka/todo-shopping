@@ -25,7 +25,9 @@ import 'people_sheet.dart';
 import 'settings_page.dart';
 import 'share_screen.dart';
 import 'skeleton.dart';
+import 'popup_dialog.dart';
 import 'theme.dart';
+import 'undo_buttons.dart';
 import 'update_banner.dart';
 
 /// "הרשימות שלי": personal lists, lists shared with you, then one section
@@ -76,6 +78,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }).ignore();
     _openPending();
     _takeShare();
+    await popupsAtOpen;
+    if (!mounted) return;
     await askAvatarOnce(context);
     if (!mounted) return;
     // The whole tour on a new device; after an update, what it brought.
@@ -162,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final house = await pickHousehold(context);
     if (house == false || !mounted) return;
     try {
-      final id = await createList(name, kind, house is Household ? house : null);
+      final id = await createList(name, kind, household: house is Household ? house : null);
       if (!mounted) return;
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ListScreen(listId: id)));
     } catch (e) {
@@ -324,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onRefresh: () async => _checkUpdates(),
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 96),
-                  children: _sections(context),
+                  children: [..._sections(context), const Center(child: UndoButtons())],
                 ),
               );
             },

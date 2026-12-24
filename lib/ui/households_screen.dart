@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../lists/repo.dart';
 import 'common.dart';
 import 'home_screen.dart';
+import 'undo_buttons.dart';
 
 /// A household shares every list filed under it with all of its members.
 class HouseholdsScreen extends StatelessWidget {
@@ -85,7 +86,7 @@ class HouseholdsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('משקי בית וחברים')),
+      appBar: AppBar(title: const Text('משקי בית וחברים'), actions: const [UndoButtons()]),
       floatingActionButton: FloatingActionButton(
         tooltip: 'משק בית חדש',
         onPressed: () => _create(context),

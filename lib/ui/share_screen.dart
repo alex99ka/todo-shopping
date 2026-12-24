@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/undo.dart';
 import '../lists/logic.dart';
 import '../lists/repo.dart';
 import 'common.dart';
@@ -20,9 +21,11 @@ class _ShareScreenState extends State<ShareScreen> {
   late final _entries = splitEntries(widget.text).map(parseEntry).where((e) => e.name.isNotEmpty).take(100).toList();
 
   void _addTo(TodoList l) {
-    for (final e in _entries) {
-      addQuick(l, e.name, e.quantity);
-    }
+    AppUndo.instance.group('הוספה', () {
+      for (final e in _entries) {
+        addQuick(l, e.name, e.quantity);
+      }
+    });
     toast(_entries.length == 1 ? 'נוסף ל"${l.name}"' : 'נוספו ${_entries.length} פריטים ל"${l.name}"');
     Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => ListScreen(listId: l.id)));
   }

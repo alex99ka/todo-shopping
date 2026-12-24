@@ -13,6 +13,10 @@ abstract final class AppConfig {
   /// Without it, problem reports go to the Firestore `reports` collection.
   static const serverUrl = String.fromEnvironment('SERVER_URL');
 
+  /// The recipe book's server: friendships, names, pop-ups, and the list of
+  /// this app's releases.
+  static const recipeApi = 'https://pi5-home-server-ts.tail4f470e.ts.net/api/v1';
+
   /// Google sign-in. Android: the Firebase project's *web* OAuth client id
   /// (Credential Manager needs it as serverClientId). Windows: a "Desktop app"
   /// OAuth client, whose secret Google documents as not secret for installed

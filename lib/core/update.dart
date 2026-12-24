@@ -97,10 +97,19 @@ class GitHubUpdateSource implements UpdateSource {
     return res.body;
   }
 
+  /// GitHub allows 60 unsigned calls an hour per address, shared by the whole
+  /// home; the recipe server keeps the same list. GitHub only if it fails.
+  Future<String> _releases() async {
+    try {
+      return await _get('${AppConfig.recipeApi}/releases/${AppConfig.githubRepo.split('/').last}');
+    } catch (_) {
+      return _get('https://api.github.com/repos/${AppConfig.githubRepo}/releases?per_page=10');
+    }
+  }
+
   @override
   Future<Release?> latest(String platform, {required bool early}) async {
-    final list = jsonDecode(await _get(
-        'https://api.github.com/repos/${AppConfig.githubRepo}/releases?per_page=10'));
+    final list = jsonDecode(await _releases());
     runningBeta = isPrerelease(list as List, AppInfo.version);
     final r = pickRelease(list, early: early);
     if (r == null) return null;

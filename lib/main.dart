@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
@@ -22,6 +23,7 @@ import 'firebase_options.dart';
 import 'lists/links.dart';
 import 'lists/repo.dart' show loadLearnedAisles;
 import 'lists/widget.dart';
+import 'core/undo.dart';
 import 'ui/common.dart';
 import 'ui/gates.dart';
 import 'ui/theme.dart';
@@ -106,7 +108,17 @@ class _AppState extends State<App> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    AppUndo.instance
+      ..say = toast
+      ..fail = (e, what) => e is UndoRefused ? toast(e.message) : fail(e, what);
+    HardwareKeyboard.instance.addHandler(AppUndo.instance.onKey);
+  }
+
+  @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(AppUndo.instance.onKey);
     _lifecycle.dispose();
     super.dispose();
   }

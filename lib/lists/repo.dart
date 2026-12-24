@@ -6,7 +6,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config.dart';
 import '../core/server.dart';
+import '../core/undo.dart';
+import 'item_undo.dart';
 import 'logic.dart';
 
 /// Firestore, in the shapes the rules (firestore.rules) and the 3.x app use.
@@ -186,6 +189,7 @@ class Lists extends ChangeNotifier {
   }
 
   void stop() {
+    AppUndo.instance.clear();
     for (final s in [..._subs, ..._houseSubs.values, ..._itemSubs.values.map((e) => e.$2)]) {
       s.cancel();
     }
@@ -264,9 +268,13 @@ class Lists extends ChangeNotifier {
 
 // ---- lists ----
 
-Future<String> createList(String name, String kind, [Household? household]) async {
+void _track(String label, Future<void> Function() undo, Future<void> Function() redo) =>
+    AppUndo.instance.record(UndoStep(label, undo, redo));
+
+Future<String> createList(String name, String kind, {Household? household, bool track = true}) async {
   final ref = _db.collection('lists').doc();
-  final write = ref.set({
+  // Written again by redo: the same id, a new createdAt.
+  Future<void> create() => ref.set({
     'ownerUid': uid,
     'name': name,
     'kind': kind,
@@ -277,6 +285,16 @@ Future<String> createList(String name, String kind, [Household? household]) asyn
     'householdId': household?.id,
     'householdCreatedAt': household?.createdAt,
   });
+  final write = create();
+  if (track) {
+    _track('רשימה חדשה', () async {
+      final l = Lists.instance.byId(ref.id);
+      if ((Lists.instance.itemsOf(ref.id) ?? const []).isNotEmpty || (l?.memberUids.length ?? 1) > 1) {
+        throw const UndoRefused('כבר יש ברשימה פריטים או אנשים. אפשר למחוק אותה מהתפריט שלה.');
+      }
+      await ref.delete();
+    }, create);
+  }
   // Online, wait for the server (opening the list before it exists there is
   // denied); offline the write resolves only once synced, so don't wait long.
   await write.timeout(const Duration(seconds: 8), onTimeout: () {});
@@ -284,13 +302,26 @@ Future<String> createList(String name, String kind, [Household? household]) asyn
 }
 
 Future<void> renameList(String id, String name) =>
-    _db.doc('lists/$id').update({'name': name});
+    _rename(_db.doc('lists/$id'), Lists.instance.byId(id)?.name, name);
+
+Future<void> _rename(DocumentReference<Map<String, dynamic>> doc, String? old, String name) {
+  Future<void> to(String n) => doc.update({'name': n});
+  if (old != null && old != name) _track('שינוי שם', () => to(old), () => to(name));
+  return to(name);
+}
 
 Future<void> deleteList(String id) => _db.doc('lists/$id').delete();
 
-Future<void> setHousehold(String listId, Household? h) => _db
-    .doc('lists/$listId')
-    .update({'householdId': h?.id, 'householdCreatedAt': h?.createdAt});
+Future<void> setHousehold(String listId, Household? h, {bool track = true}) {
+  Future<void> to(String? id, Timestamp? createdAt) =>
+      _db.doc('lists/$listId').update({'householdId': id, 'householdCreatedAt': createdAt});
+  final l = Lists.instance.byId(listId);
+  if (track && l != null) {
+    final (id, createdAt) = (l.householdId, l.householdCreatedAt);
+    _track('העברת רשימה', () => to(id, createdAt), () => to(h?.id, h?.createdAt));
+  }
+  return to(h?.id, h?.createdAt);
+}
 
 /// Drop only yourself from memberUids/joinedAt. A FieldPath keeps a uid with
 /// dots one key.
@@ -299,8 +330,13 @@ Future<void> leave(String collection, String id) => _db.doc('$collection/$id').u
       FieldPath(['joinedAt', uid]): FieldValue.delete(),
     });
 
-Future<void> setMainList(String listId) =>
-    _db.doc('users/$uid').set({'recipeListId': listId}, SetOptions(merge: true));
+Future<void> setMainList(String listId, {bool track = true}) {
+  final me = uid, old = Lists.instance.mainListId;
+  Future<void> to(String? id) =>
+      _db.doc('users/$me').set({'recipeListId': id ?? FieldValue.delete()}, SetOptions(merge: true));
+  if (track && old != listId) _track('רשימה ראשית', () => to(old), () => to(listId));
+  return to(listId);
+}
 
 /// Moves another list of yours into [target] in one batch: its items are
 /// copied, whoever could see it joins [target], and it is deleted. The rules
@@ -364,8 +400,8 @@ Future<void> createStarterLists() async {
         .timeout(const Duration(seconds: 10));
     await prefs.setBool(key, true);
     if (mine.docs.isEmpty && houses.docs.isEmpty) {
-      await createList(shoppingListName, 'shopping');
-      await createList('משימות', 'todo');
+      await createList(shoppingListName, 'shopping', track: false);
+      await createList('משימות', 'todo', track: false);
     }
   } catch (_) {
     // Offline: try again next launch.
@@ -400,25 +436,74 @@ DocumentReference<Map<String, dynamic>> _item(String listId, String id) =>
 
 String newItemId(String listId) => _db.collection('lists/$listId/items').doc().id;
 
-Future<void> createItem(TodoList list, Map<String, Object?> fields, [String? id]) =>
-    _item(list.id, id ?? newItemId(list.id)).set({
-      'state': false,
-      'description': '',
-      'date': _now,
-      ...fields,
-      'listCreatedAt': list.createdAt,
-      'by': uid,
-    });
+/// One item before and after a change; null = it isn't there.
+typedef _ItemChange = ({String listId, String id, Map<String, dynamic>? from, Map<String, dynamic>? to});
+
+void _trackItems(String label, List<_ItemChange> changes) {
+  Future<void> write({required bool back}) {
+    final b = _db.batch();
+    for (final c in changes) {
+      final (now, then) = back ? (c.to, c.from) : (c.from, c.to);
+      final ref = _item(c.listId, c.id);
+      if (then == null) {
+        b.delete(ref);
+      } else if (now == null) {
+        // The same id comes back, added by whoever pressed undo (the rules), on
+        // the list as it is now: one that redo made again has a new createdAt.
+        b.set(ref, {
+          ...then,
+          'doneBy': then['doneBy'] == uid ? uid : null,
+          'by': uid,
+          'listCreatedAt': Lists.instance.byId(c.listId)?.createdAt ?? then['listCreatedAt'],
+        });
+      } else {
+        final d = itemDiff(now, then, uid);
+        b.update(ref, {...d.set, for (final k in d.remove) k: FieldValue.delete()});
+      }
+    }
+    return b.commit();
+  }
+
+  _track(label, () => write(back: true), () => write(back: false));
+}
+
+_ItemChange _changed(String listId, Item i, Map<String, Object?> changes) =>
+    (listId: listId, id: i.id, from: i.d, to: applied(i.d, changes));
+
+Future<void> createItem(TodoList list, Map<String, Object?> fields) {
+  final id = newItemId(list.id);
+  final d = {
+    'state': false,
+    'description': '',
+    'date': _now,
+    ...fields,
+    'listCreatedAt': list.createdAt,
+    'by': uid,
+  };
+  _trackItems('הוספה', [(listId: list.id, id: id, from: null, to: d)]);
+  return _item(list.id, id).set(d);
+}
 
 // update, not set: an edit to an item deleted elsewhere must fail.
-Future<void> updateItem(String listId, String itemId, Map<String, Object?> changes) =>
-    _item(listId, itemId).update(changes);
+Future<void> updateItem(String listId, String itemId, Map<String, Object?> changes) {
+  final i = Lists.instance.itemsOf(listId)?.where((i) => i.id == itemId).firstOrNull;
+  if (i != null) {
+    final c = _changed(listId, i, changes);
+    final d = itemDiff(c.from!, c.to!, uid);
+    if (d.set.isNotEmpty || d.remove.isNotEmpty) _trackItems('עריכה', [c]);
+  }
+  return _item(listId, itemId).update(changes);
+}
 
 Future<void> setDone(String listId, List<Item> items, bool done, [int? now]) {
   final b = _db.batch();
+  final tracked = <_ItemChange>[];
   for (final i in items) {
-    b.update(_item(listId, i.id), tickChanges(i.d, done, uid, now));
+    final changes = tickChanges(i.d, done, uid, now);
+    b.update(_item(listId, i.id), changes);
+    tracked.add(_changed(listId, i, changes));
   }
+  _trackItems(done ? 'סימון' : 'ביטול סימון', tracked);
   return b.commit();
 }
 
@@ -427,19 +512,7 @@ Future<void> deleteItems(String listId, List<Item> items) {
   for (final i in items) {
     b.delete(_item(listId, i.id));
   }
-  return b.commit();
-}
-
-/// Undo of [deleteItems]: the same ids come back, added by whoever pressed undo.
-Future<void> restoreItems(String listId, List<Item> items) {
-  final b = _db.batch();
-  for (final i in items) {
-    b.set(_item(listId, i.id), {
-      ...i.d,
-      'doneBy': i.doneBy == uid ? uid : null,
-      'by': uid,
-    });
-  }
+  _trackItems('מחיקה', [for (final i in items) (listId: listId, id: i.id, from: i.d, to: null)]);
   return b.commit();
 }
 
@@ -448,18 +521,23 @@ Future<void> restoreItems(String listId, List<Item> items) {
 Future<void> joinItems(String listId,
     List<({Item keep, String? name, String description, List<Item> drop})> groups) {
   final b = _db.batch();
+  final tracked = <_ItemChange>[];
   for (final g in groups) {
     final recipe = newestRecipe([g.keep, ...g.drop]);
-    b.update(_item(listId, g.keep.id), {
+    final changes = <String, Object?>{
       'description': g.description.length > 5000 ? g.description.substring(0, 5000) : g.description,
       if (g.name != null && g.name!.isNotEmpty)
         'name': g.name!.length > 500 ? g.name!.substring(0, 500) : g.name,
       if (recipe != null) ...recipeFields(recipe.recipe, recipe.recipeUrl),
-    });
+    };
+    b.update(_item(listId, g.keep.id), changes);
+    tracked.add(_changed(listId, g.keep, changes));
     for (final i in g.drop) {
       b.delete(_item(listId, i.id));
+      tracked.add((listId: listId, id: i.id, from: i.d, to: null));
     }
   }
+  _trackItems('איחוד', tracked);
   return b.commit();
 }
 
@@ -569,19 +647,28 @@ void Function(Object error, String what) reportWriteError = (_, _) {};
 // ---- households ----
 
 Future<String> createHousehold(String name) async {
-  final ref = await _db.collection('households').add({
-    'ownerUid': uid,
-    'name': name,
-    'date': _now,
-    'createdAt': FieldValue.serverTimestamp(),
-    'memberUids': [uid],
-    'joinedAt': {uid: FieldValue.serverTimestamp()},
-  });
+  final ref = _db.collection('households').doc();
+  Future<void> create() => ref.set({
+        'ownerUid': uid,
+        'name': name,
+        'date': _now,
+        'createdAt': FieldValue.serverTimestamp(),
+        'memberUids': [uid],
+        'joinedAt': {uid: FieldValue.serverTimestamp()},
+      });
+  await create();
+  _track('משק בית חדש', () async {
+    final h = Lists.instance.households.where((h) => h.id == ref.id).firstOrNull;
+    if ((h?.memberUids.length ?? 1) > 1 || Lists.instance.all.any((l) => l.householdId == ref.id)) {
+      throw const UndoRefused('כבר יש במשק הבית רשימות או אנשים. אפשר למחוק אותו מהתפריט שלו.');
+    }
+    await ref.delete();
+  }, create);
   return ref.id;
 }
 
-Future<void> renameHousehold(String id, String name) =>
-    _db.doc('households/$id').update({'name': name});
+Future<void> renameHousehold(String id, String name) => _rename(_db.doc('households/$id'),
+    Lists.instance.households.where((h) => h.id == id).firstOrNull?.name, name);
 
 // Lists filed under a deleted household stay with their own members.
 Future<void> deleteHousehold(String id) => _db.doc('households/$id').delete();
@@ -590,7 +677,7 @@ Future<void> deleteHousehold(String id) => _db.doc('households/$id').delete();
 /// would keep reading them.
 Future<void> leaveHousehold(String id) async {
   for (final l in Lists.instance.all.where((l) => l.mine && l.householdId == id)) {
-    await setHousehold(l.id, null);
+    await setHousehold(l.id, null, track: false);
   }
   await leave('households', id);
 }
@@ -645,7 +732,7 @@ Future<String?> joinInvite(String inviteId, Invite inv) async {
 typedef Friend = ({String uid, String name, bool mate});
 
 /// The recipe book's server, which owns the friendships.
-const recipeApi = 'https://pi5-home-server-ts.tail4f470e.ts.net/api/v1';
+const recipeApi = AppConfig.recipeApi;
 
 Stream<List<Friend>> friends() => _db.doc('friends/$uid').snapshots().map((s) {
       Map<String, dynamic> of(String key) => (s.data()?[key] as Map?)?.cast<String, dynamic>() ?? {};
@@ -733,19 +820,23 @@ String chosenName(String friendUid, String fallback) {
 }
 
 /// A name for a friend only you see, in both apps; '' takes it away.
-Future<void> setAlias(String friendUid, String alias) async {
-  await server('PUT', '/friends/$friendUid/alias', {'alias': alias}, recipeApi);
-  await loadNames();
+Future<void> setAlias(String friendUid, String alias) => _trackName('כינוי', aliases.value[friendUid] ?? '', alias,
+    (a) => server('PUT', '/friends/$friendUid/alias', {'alias': a}, recipeApi));
+
+Future<void> _trackName<T>(String label, T old, T value, Future<void> Function(T) save) async {
+  Future<void> to(T v) async {
+    await save(v);
+    await loadNames();
+  }
+
+  await to(value);
+  if (old != value) _track(label, () => to(old), () => to(value));
 }
 
 /// The avatar everyone sees, in both apps; -1 goes back to the default.
-Future<void> setMyAvatar(int avatar) async {
-  await server('PATCH', '/me', {'avatar': avatar}, recipeApi);
-  await loadNames();
-}
+Future<void> setMyAvatar(int avatar) => _trackName('החלפת דמות', avatars.value[uid] ?? -1, avatar,
+    (a) => server('PATCH', '/me', {'avatar': a}, recipeApi));
 
 /// The name friends see, in both apps; '' goes back to the Google name.
-Future<void> setMyName(String name) async {
-  await server('PATCH', '/me', {'displayName': name}, recipeApi);
-  await loadNames();
-}
+Future<void> setMyName(String name) => _trackName(
+    'השם שלי', myName.value, name, (n) => server('PATCH', '/me', {'displayName': n}, recipeApi));

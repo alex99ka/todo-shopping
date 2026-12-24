@@ -306,19 +306,24 @@ def ha(db, st):
     ha_sync.sync(db, now_ms, st)
 
 
+def newest_release(releases):
+    """The tag of the newest full release in GitHub's list (newest first), or None."""
+    return next((r['tag_name'] for r in releases if not r.get('draft') and not r.get('prerelease')), None)
+
+
 def latest_release():
-    """Latest release tag, or None while the repo has no releases."""
-    req = urllib.request.Request(
-        f'https://api.github.com/repos/{GITHUB_REPO}/releases/latest',
-        headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'todo-shopping-notifier'},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return json.load(r)['tag_name']
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        raise
+    """Latest release tag, or None while the repo has no releases. The recipe
+    server's copy of the list first: GitHub's 60 calls/hour are shared by the whole home."""
+    for url in (f'https://pi5-home-server-ts.tail4f470e.ts.net/api/v1/releases/{GITHUB_REPO.split("/")[-1]}',
+                f'https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=10'):
+        req = urllib.request.Request(
+            url, headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'todo-shopping-notifier'})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return newest_release(json.load(r))
+        except (OSError, ValueError) as e:
+            error = e
+    raise error
 
 
 def release(db, st):
@@ -471,6 +476,9 @@ def selftest():
     assert (m.token, m.data, m.notification.title) == ('tok', {'path': '/details/L1'}, 'Groceries')
     assert m.webpush.fcm_options.link == APP_URL + '/details/L1' and APP_URL.startswith('https://')
     assert m.android.priority == 'high'
+    full, beta, draft = {'tag_name': '1.0.0'}, {'tag_name': '1.2.0', 'prerelease': True}, {'tag_name': '1.3.0', 'draft': True}
+    assert newest_release([draft, beta, full]) == '1.0.0'
+    assert newest_release([beta]) is None and newest_release([]) is None
     print('selftest ok')
 
 

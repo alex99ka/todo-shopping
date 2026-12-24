@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/errors.dart';
+import '../core/undo.dart';
 
 /// Set on the MaterialApp, so links, pushes and background writes can open a
 /// screen or show a message from anywhere.
@@ -21,15 +22,17 @@ void fail(Object e, String what) {
   if (m != null) showError(m, e, what);
 }
 
-/// Done at once, with 5 seconds to take it back: no confirm for what undo restores.
-void undoable(String text, VoidCallback undo) {
+/// Done at once (and just recorded in [AppUndo]), with 5 seconds to take it
+/// back from the message itself: no confirm for what undo restores.
+void undoable(String text) {
+  final step = AppUndo.instance.last;
   messengerKey.currentState
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(text),
       duration: const Duration(seconds: 5),
       persist: false,
-      action: SnackBarAction(label: 'ביטול', onPressed: undo),
+      action: SnackBarAction(label: 'ביטול', onPressed: () => AppUndo.instance.undo(step)),
     ));
 }
 
