@@ -14,7 +14,7 @@ Run from the repo root unless noted. Flutter: `/c/src/flutter/bin/flutter` (not 
 | `gh workflow run promote.yml -f version=X.Y.Z` | Makes a release everyone's, web included. |
 | `powershell -File docs/setup/install-release.ps1 X.Y.Z` | Installs a release on the phone (adb) and this PC. |
 
-Pi (`ssh -i ~/.ssh/pi5 alex99ka@pi5-home-server.local`, in `~/todo-notifier`):
+Pi (`ssh -i ~/.ssh/pi5 alex@pi5-home-server.local`, in `/home/alex99ka/todo-notifier`):
 
 | Command | What it does |
 |---|---|

@@ -8,7 +8,7 @@ Scripts in `docs/setup/`. In a PowerShell window paste the line without the `!`;
 1. Recipe server: its `.env` now has the right Telegram chat id (937317693) but it reads it only
    at start. Restart it when convenient (its problem reports then reach you):
    ```
-   ssh -i $HOME\.ssh\pi5 alex99ka@pi5-home-server.local "cd ~/docker/trmnl-recipes/deploy/recipe-server && docker compose up -d"
+   ssh -i $HOME\.ssh\pi5 alex@pi5-home-server.local "cd ~/docker/trmnl-recipes/deploy/recipe-server && docker compose up -d"
    ```
 2. 4.0.2 is everyone's (promoted 2026-10-17). Your wife's 3.x app offers it: Update → Scan app →
    Install → sign in with Google once. Friends on 4.0.0 update by themselves.

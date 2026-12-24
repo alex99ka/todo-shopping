@@ -23,14 +23,14 @@ This is its own compose project. It sits next to the recipe server's stack, not 
 
 ```sh
 # from this PC (repo root). The key is kept outside the repo, in ~/.keystores.
-ssh -i ~/.ssh/pi5 alex99ka@pi5-home-server.local mkdir -p todo-notifier
+ssh -i ~/.ssh/pi5 alex@pi5-home-server.local mkdir -p /home/alex99ka/todo-notifier
 scp -i ~/.ssh/pi5 notifier/notify.py notifier/ha_sync.py notifier/backup.py notifier/requirements.txt notifier/Dockerfile \
-    notifier/docker-compose.yml notifier/.dockerignore alex99ka@pi5-home-server.local:todo-notifier/
+    notifier/docker-compose.yml notifier/.dockerignore alex@pi5-home-server.local:/home/alex99ka/todo-notifier/
 scp -i ~/.ssh/pi5 ~/.keystores/notifier-service-account.json \
-    alex99ka@pi5-home-server.local:todo-notifier/service-account.json
+    alex@pi5-home-server.local:/home/alex99ka/todo-notifier/service-account.json
 
 # on the Pi
-cd ~/todo-notifier
+cd /home/alex99ka/todo-notifier
 chmod 600 service-account.json
 docker compose up -d --build
 docker compose logs -f        # expect "started: project alex-todo-shopping, poll 30s"
@@ -48,7 +48,7 @@ shop) still announces itself when it syncs, and nothing is announced twice.
 
 Pairs an app list with an HA to-do entity, such as the built-in Shopping list (`todo.shopping_list`) or a Local To-do list. Whatever is added, renamed, ticked or deleted on one side shows up on the other within one poll: "Hey Google / Assist, add milk to the shopping list" lands in the app, and the app's list shows on HA dashboards and in automations. Only names and ticks cross over. Items from HA get their aisle from their name in the app. When both sides change the same item between polls, the app wins. The last synced state lives in Firestore at `notifier/ha-<listId>`.
 
-It is off until `~/todo-notifier/.env` exists on the Pi:
+It is off until `/home/alex99ka/todo-notifier/.env` exists on the Pi:
 
 ```sh
 HA_TOKEN=<long-lived access token>      # HA: your profile > Security > Long-lived access tokens
@@ -107,7 +107,7 @@ GitHub's unauthenticated API allows 60 calls an hour. This service makes 1. Whil
 
 1. Google Cloud console → IAM & Admin → Service accounts → `notifier@…` → Keys → Add key → JSON. You can also run `gcloud iam service-accounts keys create service-account.json --iam-account=notifier@alex-todo-shopping.iam.gserviceaccount.com`.
 2. Save it as `~/.keystores/notifier-service-account.json` on this PC, copy it over
-   `~/todo-notifier/service-account.json` on the Pi and `chmod 600` it.
+   `/home/alex99ka/todo-notifier/service-account.json` on the Pi and `chmod 600` it.
 3. Run `docker compose up -d --force-recreate`. A plain `restart` is not enough: a single-file bind mount keeps pointing at the old file once it has been replaced.
 4. Check `docker compose logs` for the `started` line, then delete the old key in the console.
 
