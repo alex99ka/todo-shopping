@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_shopping/core/app_info.dart';
 import 'package:todo_shopping/core/report.dart';
 import 'package:todo_shopping/core/settings_store.dart';
+import 'package:todo_shopping/core/undo.dart';
 import 'package:todo_shopping/firebase_options.dart';
 import 'package:todo_shopping/lists/repo.dart';
 import 'package:todo_shopping/main.dart';
@@ -74,7 +75,9 @@ void main() {
     await setDone(shop.id, [bread], true);
     await setDone(shop.id, [bread], false);
     await deleteItems(shop.id, [bread]);
-    await restoreItems(shop.id, [bread]);
+    AppUndo.instance.undo();
+    await settle();
+    expect((await items(shop)).map((i) => i.id), contains(bread.id));
     final milk = all.where((i) => i.name == 'חלב').toList();
     await joinItems(shop.id, [(keep: milk[0], name: null, description: '3', drop: [milk[1]])]);
     all = await items(shop);
@@ -164,11 +167,69 @@ void main() {
     await deleteList(todo.id);
   });
 
+  testWidgets('every change undoes and redoes through the rules', (tester) async {
+    await signIn('undo@example.com');
+    final store = Lists.instance..start();
+    final undo = AppUndo.instance;
+    final failed = <Object>[];
+    undo.fail = (e, what) => failed.add('$what: $e');
+    // What the screens show, without the times redo makes anew.
+    String state() {
+      final lines = [
+        for (final h in store.households) 'house ${h.id} ${h.name}',
+        for (final l in store.all) ...[
+          'list ${l.id} ${l.name} ${l.householdId} ${l.id == store.mainListId}',
+          for (final i in store.itemsOf(l.id) ?? const <Item>[])
+            'item ${i.id} ${i.name} ${i.done} ${i.description} ${i.priority} ${i.recipe}',
+        ],
+      ]..sort();
+      return lines.join('\n');
+    }
+
+    late String listId, houseId;
+    TodoList l() => store.byId(listId)!;
+    List<Item> all() => store.itemsOf(listId)!..sort((a, b) => a.date.compareTo(b.date));
+    final states = [state()];
+    for (final act in <Future<void> Function()>[
+      () async => listId = await createList('קניות', 'shopping'),
+      () => createItem(l(), {'name': 'חלב', 'description': '1'}),
+      () => createItem(l(), {'name': 'חלב', 'description': '2'}),
+      () => updateItem(listId, all().first.id, {'priority': 'high', ...recipeFields('עוגה', '')}),
+      () => setDone(listId, all(), true),
+      () => joinItems(listId, [(keep: all()[0], name: 'חלב 3%', description: '3', drop: [all()[1]])]),
+      () => deleteItems(listId, all()),
+      () => renameList(listId, 'סופר'),
+      () => setMainList(listId),
+      () async => houseId = await createHousehold('הבית'),
+      () => renameHousehold(houseId, 'הבית שלנו'),
+      () => setHousehold(listId, store.households.single),
+      () => setHousehold(listId, null),
+    ]) {
+      await act();
+      await settle();
+      states.add(state());
+      expect(states.last, isNot(states[states.length - 2]));
+    }
+    for (var i = states.length - 2; i >= 0; i--) {
+      undo.undo();
+      await settle();
+      expect(state(), states[i], reason: 'undo to $i; $failed');
+    }
+    expect(undo.last, isNull);
+    for (var i = 1; i < states.length; i++) {
+      undo.redo();
+      await settle();
+      expect(state(), states[i], reason: 'redo to $i; $failed');
+    }
+    expect(failed, isEmpty);
+  });
+
   testWidgets('the app opens on the lists and adds from quick add', (tester) async {
     await signIn('ui@example.com');
     // A new device starts the walkthrough over everything; this test is past it.
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('tour_version', AppInfo.version);
+    await prefs.setBool('avatar.asked', true); // that dialog would cover the list
     await prefs.remove('starter-lists-created'); // per device, kept from an earlier run
 
     await tester.pumpWidget(const App(home: Gates()));

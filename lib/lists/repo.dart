@@ -313,8 +313,12 @@ Future<void> _rename(DocumentReference<Map<String, dynamic>> doc, String? old, S
 Future<void> deleteList(String id) => _db.doc('lists/$id').delete();
 
 Future<void> setHousehold(String listId, Household? h, {bool track = true}) {
-  Future<void> to(String? id, Timestamp? createdAt) =>
-      _db.doc('lists/$listId').update({'householdId': id, 'householdCreatedAt': createdAt});
+  Future<void> to(String? id, Timestamp? createdAt) => _db.doc('lists/$listId').update({
+        'householdId': id,
+        // One that redo made again has a new createdAt.
+        'householdCreatedAt':
+            Lists.instance.households.where((h) => h.id == id).firstOrNull?.createdAt ?? createdAt,
+      });
   final l = Lists.instance.byId(listId);
   if (track && l != null) {
     final (id, createdAt) = (l.householdId, l.householdCreatedAt);
