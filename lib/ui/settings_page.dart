@@ -226,6 +226,10 @@ class _SettingsPageState extends State<SettingsPage> {
             title: const Text('מה חדש בגרסה הזו'),
             onTap: _whatsNew,
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Text('האנימציות בהודעות: Noto Emoji של Google (CC BY 4.0)', style: Theme.of(context).textTheme.bodySmall),
+          ),
         ],
       ),
       _Group(

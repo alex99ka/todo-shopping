@@ -7,7 +7,8 @@ import '../config.dart';
 
 /// A message Alex wrote in the recipe book app; its server sends the ones
 /// active today, oldest start first.
-typedef Popup = ({String title, String body});
+/// [image]: a small animation's address, or null.
+typedef Popup = ({String title, String body, String? image});
 
 /// This launch's pop-ups, done once the last one is closed: the walkthrough
 /// waits for it, so the two never cover each other.
@@ -32,7 +33,11 @@ Future<void> _load(BuildContext context) async {
 }
 
 List<Popup> parsePopups(String json) => [
-      for (final p in jsonDecode(json) as List) (title: '${p['title'] ?? ''}', body: '${p['body'] ?? ''}'),
+      for (final p in jsonDecode(json) as List) (
+          title: '${p['title'] ?? ''}',
+          body: '${p['body'] ?? ''}',
+          image: p['image'] == null ? null : '${Uri.parse(AppConfig.recipeApi).resolve('${p['image']}')}',
+        ),
     ];
 
 /// One after another: closing one shows the next.
@@ -54,6 +59,16 @@ Future<void> showPopups(BuildContext context, List<Popup> popups) async {
         iconPadding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
         title: p.title.isEmpty ? null : _text(p.title),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (p.image case final url?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              // Still for whoever turned animations off on the device.
+              child: TickerMode(
+                enabled: !MediaQuery.disableAnimationsOf(c),
+                child: Image.network(url,
+                    width: 112, height: 112, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+              ),
+            ),
           for (final line in p.body.split('\n')) _text(line),
         ]),
       ),

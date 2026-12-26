@@ -10,6 +10,11 @@ itself in the background (Android and Windows); the web reloads.
 
 ## [Unreleased]
 
+## [4.10.0] - 2026-12-26
+
+### Added
+- אנימציה קטנה בכל ברכת חג שקופצת בפתיחה.
+
 ## [4.9.1] - 2026-12-24
 
 ### Fixed
